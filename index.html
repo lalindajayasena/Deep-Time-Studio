@@ -23,10 +23,10 @@ h4{margin:12px 0 2px;font-size:15px;border-bottom:1px solid var(--ink)}
 .sl{margin:5px 0;font-size:13px}.sl div{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .sl input[type=number]{width:72px;font:inherit;font-size:14px;padding:4px;background:var(--bone);color:var(--ink);border:1px solid var(--ink);border-radius:4px}
 input[type=range]{width:100%;accent-color:var(--acc);margin:2px 0}
-#menu{position:fixed;display:none;flex-direction:column;gap:4px;background:var(--pn);padding:6px;border:1px solid var(--ink);border-radius:8px;z-index:9;width:140px}</style></head><body>
+#menu{position:fixed;display:none;flex-direction:column;gap:4px;background:var(--pn);padding:6px;border:1px solid var(--ink);border-radius:8px;z-index:9;width:140px}#sb{position:absolute;right:2px;top:44px;height:calc(44vh - 16px);width:28px;writing-mode:vertical-lr;accent-color:var(--acc)}#sheet{padding-right:36px!important}#toast{position:fixed;top:56px;left:10px;right:10px;background:var(--pn);padding:6px 10px;border-radius:6px;font-size:13px;display:none;z-index:8}</style></head><body>
 <canvas id="c"></canvas>
 <div id="top"><button id="mf" class="on">Fern Lab</button><button id="mc">Clay Mode</button><button id="tg">Hide panel</button></div>
-<div id="ui"><div class="r"><span>Wind</span><input id="w" type="range" min="0" max="2" step="0.05" value="0.6"><span>Zoom</span><input id="zm" type="range" min="2" max="24" step="0.1" value="6"></div><div id="sheet"></div></div>
+<div id="ui"><div class="r"><span>Wind</span><input id="w" type="range" min="0" max="2" step="0.05" value="0.6"><span>Zoom</span><input id="zm" type="range" min="2" max="24" step="0.1" value="6"></div><div id="sheet"></div><input id="sb" type="range" min="0" max="1000" value="0" aria-label="Panel up and down"></div><div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),cv=$('c'),D=Math.PI/180,cl=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -205,9 +205,16 @@ function load(){try{const d=JSON.parse(localStorage.getItem('dts3'));if(!d)retur
 setInterval(save,15000);addEventListener('pagehide',save);
 
 /* ---------- UI ---------- */
+function msg(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>e.style.display='none',4000)}
+function frame(L){let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9],m=0;L.forEach(c=>{const p=c.P;[p.x,p.y,p.z].forEach((v,i)=>{a[i]=Math.min(a[i],v);b[i]=Math.max(b[i],v)});m=Math.max(m,p.sy)});
+ tgx=(a[0]+b[0])/2;tgy=Math.max(.4,(a[1]+b[1])/2+m*.3);tgz=(a[2]+b[2])/2;di=cl(Math.max(b[0]-a[0],b[1]-a[1],b[2]-a[2])+m*1.5+3,4,24);$('zm').value=di}
+function addLib(l){try{const made=spawn(l[1](),tgx,tgz,oid++);setSel(made);frame(made);msg(l[0]+' added ('+made.length+' parts). Touch a part to select it.')}catch(e){msg('Could not load '+l[0]+': '+e.message)}}
+function liftSel(d){for(const c of SS)if(!c.par||!SS.has(c.par))c.P.y+=d;placeAll();syncUI()}
+const sbr=$('sb'),shl=$('sheet');sbr.oninput=()=>{shl.scrollTop=sbr.value/1000*(shl.scrollHeight-shl.clientHeight)};
+shl.addEventListener('scroll',()=>{const m=shl.scrollHeight-shl.clientHeight;sbr.value=m>0?shl.scrollTop/m*1000:0});
 function clayUI(){const sh=$('sheet');sh.innerHTML='';
  const ls=document.createElement('select');ls.innerHTML='<option>Library: choose object</option>'+LIB.map((l,i)=>'<option value="'+i+'">'+l[0]+'</option>').join('');
- sh.appendChild(row(ls,btn('Add to scene',()=>{const l=LIB[ls.value];if(l)setSel(spawn(l[1](),tgx,tgz,oid++))},'k')));
+ sh.appendChild(row(ls,btn('Add to scene',()=>{const l=LIB[ls.value];if(l)addLib(l);else msg('Choose an object from the Library first')},'k')));
  const sp=(t,n,d)=>btn('+ '+n,()=>setSel([addPiece(t,n,{x:tgx,z:tgz,...d})]),'k');
  sh.appendChild(row(sp('sphere','Globe',{}),sp('sphere','Oval',{sx:.5,sy:1,sz:.5}),sp('box','Box',{}),sp('cyl','Cylinder',{sx:.25,sy:1.2,sz:.25}),sp('cone','Cone',{sx:.5,sy:1,sz:.5})));
  const sv=btn('Save',()=>{sv.textContent=save()?'Saved ✓':'Failed'});
@@ -217,6 +224,7 @@ function clayUI(){const sh=$('sheet');sh.innerHTML='';
   const hint=document.createElement('div');hint.className='sl';hint.textContent='Move: drag a part. Pinch = size, twist = turn. Push, Press, Pull: drag on a selected part like clay. Empty space: drag to look around.';sh.appendChild(hint);
   sh.appendChild(rows([{k:'rad',l:'Clay brush size',a:.1,b:1.5,s:.05}],{rad},(k,v)=>rad=v))}
  else{const hint=document.createElement('div');hint.className='sl';hint.textContent='Touch a part to select it. Long-press for the task menu.';sh.appendChild(hint)}
+ let ly=0;if(SS.size)sh.appendChild(rows([{k:'lift',l:'Raise / lower selected (up and down)',a:-3,b:3,s:.01}],{lift:0},(k,v)=>{liftSel(v-ly);ly=v}));
  if(!sel)return;
  const se=document.createElement('select');se.innerHTML='<option value="-1">Not attached</option>';
  pieces.forEach((c,i)=>{if(i<pieces.indexOf(sel))se.innerHTML+='<option value="'+i+'">Attach to '+(i+1)+' '+c.name+'</option>'});
