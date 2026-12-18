@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Deep Time Studio</title>
+<meta name="claude:search" content="A phone-friendly 3D studio that grows prehistoric life: ferns, scale trees, trilobites and a walking theropod dinosaur. Plants sway in adjustable wind, animals walk, and a Mutate button makes a new random descendant. Drag to rotate, pinch to zoom.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bone:#efe8d8;--ink:#26231f;--acc:#b4691f;--pn:rgba(239,232,216,.92)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--pn:rgba(38,35,31,.92);--bone:#26231f;--ink:#efe8d8}}
+:root[data-theme=dark]{--pn:rgba(38,35,31,.92);--bone:#26231f;--ink:#efe8d8}
+html,body{height:100%;margin:0;overflow:hidden;font-family:Georgia,"Times New Roman",serif;background:#cfe3d4;color:var(--ink)}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#cap{position:fixed;top:0;left:0;right:0;box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:var(--pn);font-size:14px;line-height:1.45}
+#cap b{font-size:17px}
+#ui{position:fixed;bottom:0;left:0;right:0;box-sizing:border-box;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:var(--pn);display:flex;flex-direction:column;gap:8px}
+.r{display:flex;gap:6px;align-items:center;font-size:14px}
+button{flex:1;padding:12px 2px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-size:15px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#mu{background:var(--ink);color:var(--bone)}
+input{flex:1;accent-color:var(--acc)}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="cap"></div>
+<div id="ui"><div class="r" id="bs"></div>
+<div class="r"><span>Wind and speed</span><input id="w" type="range" min="0" max="2" step="0.05" value="0.6"></div>
+<div class="r"><button id="mu">Mutate: make a new descendant</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),cv=$('c');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const S=new THREE.Scene();S.background=new THREE.Color(0xcfe3d4);S.fog=new THREE.Fog(0xcfe3d4,14,32);
+const cam=new THREE.PerspectiveCamera(50,1,.1,100);
+S.add(new THREE.HemisphereLight(0xffffff,0x556b3a,.95));
+const sun=new THREE.DirectionalLight(0xfff2d0,.8);sun.position.set(3,6,4);S.add(sun);
+const gr=new THREE.Mesh(new THREE.CircleGeometry(9,32),new THREE.MeshPhongMaterial({color:0x7a8a55,flatShading:true}));
+gr.rotation.x=-Math.PI/2;S.add(gr);
+const mat=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true});
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const cyl=new THREE.CylinderGeometry(.5,.5,1,6),sp=new THREE.SphereGeometry(.5,10,8),bx=new THREE.BoxGeometry(1,1,1);
+let H=null,sway=[],anim=null,cur='fern',A=0;
+const tg={x:0,y:1};let th=.6,ph=1.25,di=6;
+function add(p,geo,mt,sx,sy,sz,x,y,z){const o=new THREE.Mesh(geo,mt);o.scale.set(sx,sy,sz);o.position.set(x,y,z);p.add(o);return o}
+
+function fern(){
+ const g=new THREE.Group(),mS=mat(0x3d6b2e),mL=mat(0x57a23f),lg=new THREE.BoxGeometry(1,.012,.09);
+ const nF=Math.round(rnd(6,10)),n=12,L=rnd(.2,.28);
+ for(let f=0;f<nF;f++){
+  const root=new THREE.Group();root.rotation.order='YXZ';
+  root.rotation.y=f/nF*6.283+rnd(-.2,.2);root.rotation.x=rnd(.25,.8);g.add(root);
+  let p=root;const b=rnd(.12,.2),ph0=rnd(0,6);
+  for(let i=0;i<n;i++){
+   const s=new THREE.Group();s.position.y=i?L:0;s.rotation.x=b;p.add(s);
+   add(s,cyl,mS,.035*(1-i/n)+.01,L,.035*(1-i/n)+.01,0,L/2,0);
+   const w=.5*Math.sin((i+1)/n*Math.PI*.9)+.06;
+   for(const d of[-1,1]){const l=add(s,lg,mL,w,1,1,d*w/2,L*.5,0);l.rotation.set(0,d*.35,-d*.3)}
+   sway.push({g:s,b:b,ph:ph0+i*.35,k:.03+.02*i/n});p=s;
+  }}
+ return g}
+
+function tree(){
+ const g=new THREE.Group(),mB=mat(0x6b4a2e),mL=mat(0x2f7d3a),lf=new THREE.ConeGeometry(.04,.8,4);
+ function br(p,len,w,d,yaw,tilt){
+  const b=new THREE.Group();b.rotation.order='YZX';b.rotation.y=yaw;b.rotation.z=tilt;b.position.y=p.userData.len||0;p.add(b);b.userData.len=len;
+  add(b,cyl,mB,w,len,w,0,len/2,0);
+  sway.push({g:b,b:0,ph:rnd(0,6),k:.025*(5-d)});
+  if(d==0){for(let i=0;i<6;i++){const l=add(b,lf,mL,1,1,1,0,len+.3,0);l.position.y=len+.2;l.rotation.set(rnd(-1,1),rnd(0,6),rnd(-1,1))}return}
+  const y=rnd(0,6.28),a=rnd(.35,.6);
+  br(b,len*rnd(.55,.7),w*.65,d-1,y,a);br(b,len*rnd(.55,.7),w*.65,d-1,y,-a);
+ }
+ const root=new THREE.Group();g.add(root);
+ const trunk=new THREE.Group();root.add(trunk);trunk.userData.len=0;
+ const L=rnd(2.2,2.8),t=new THREE.Group();t.userData.len=0;
+ add(trunk,cyl,mB,.32,L,.32,0,L/2,0);trunk.userData.len=L;
+ sway.push({g:trunk,b:0,ph:0,k:.02});
+ const y=rnd(0,6.28),a=rnd(.3,.5);
+ br(trunk,L*.45,.2,3,y,a);br(trunk,L*.45,.2,3,y,-a);
+ return g}
+
+function tril(){
+ const W=new THREE.Group(),g=new THREE.Group();W.add(g);g.scale.setScalar(1.2);g.position.y=.45;
+ const m=mat(new THREE.Color().setHSL(rnd(.06,.11),.4,.45)),m2=mat(0x5a432c),m3=mat(0x151515);
+ add(g,sp,m,1.6,.45,1.1,0,.25,1.15);add(g,sp,m2,.5,.4,.9,0,.4,1.2);
+ for(const s of[-1,1])add(g,sp,m3,.2,.2,.2,s*.5,.5,1.3);
+ const n=Math.round(rnd(7,12)),st=1.1/(n-1),segs=[],legs=[];
+ for(let i=0;i<n;i++){
+  const sg=new THREE.Group();sg.position.set(0,.2,.55-i*st);g.add(sg);
+  const w=1.5-i*(.7/n);add(sg,sp,m,w,.32,st*1.9,0,0,0);segs.push(sg);
+  for(const s of[-1,1]){const lp=new THREE.Group();lp.position.set(s*w*.4,-.05,0);lp.rotation.z=s*.9;sg.add(lp);add(lp,cyl,m2,.06,.45,.06,0,-.22,0);legs.push({lp,i,s})}}
+ add(g,sp,m,1.1,.35,.8,0,.2,-1.15);add(g,sp,m2,.4,.3,2.3,0,.38,.1);
+ anim=(T,dt,w)=>{A+=dt*.2*(.3+w);W.position.set(2.5*Math.cos(A),0,2.5*Math.sin(A));W.rotation.y=-A;
+  segs.forEach((s,i)=>s.rotation.y=Math.sin(T*2-i*.5)*.07);
+  legs.forEach(l=>l.lp.rotation.x=Math.sin(T*4+l.i*.7+(l.s>0?0:Math.PI))*.5)};
+ return W}
+
+function dino(){
+ const W=new THREE.Group(),g=new THREE.Group();W.add(g);g.scale.setScalar(.8);
+ const m=mat(new THREE.Color().setHSL(rnd(.22,.3),.35,.4)),m2=mat(0x44613a),m3=mat(0x151515);
+ add(g,sp,m,1.1,1.2,2.6,0,1.85,0);
+ const nk=new THREE.Group();nk.position.set(0,2.2,1);nk.rotation.x=.7;g.add(nk);add(nk,cyl,m,.4,.9,.4,0,.45,0);
+ const hd=new THREE.Group();hd.position.y=.9;hd.rotation.x=-.7;nk.add(hd);add(hd,sp,m,.5,.45,.95,0,0,.3);
+ for(const s of[-1,1]){add(hd,sp,m3,.1,.1,.1,s*.2,.1,.35);const a=add(g,cyl,m2,.12,.5,.12,s*.35,1.6,1.05);a.rotation.x=.5}
+ const tail=[];let p=new THREE.Group();p.position.set(0,1.85,-1.2);p.rotation.x=-Math.PI/2+.15;g.add(p);
+ for(let i=0;i<5;i++){const w=.7*(1-i*.17);add(p,cyl,m,w,.7,w,0,.35,0);tail.push(p);const c=new THREE.Group();c.position.y=.7;p.add(c);p=c}
+ const legs=[];
+ for(const s of[-1,1]){const h=new THREE.Group();h.position.set(s*.45,1.65,-.1);g.add(h);add(h,cyl,m,.4,.8,.4,0,-.4,0);
+  const k=new THREE.Group();k.position.y=-.8;h.add(k);add(k,cyl,m,.25,.8,.25,0,-.4,0);add(k,bx,m2,.3,.1,.55,0,-.78,.15);legs.push({h,k,o:s>0?Math.PI:0})}
+ anim=(T,dt,w)=>{A+=dt*.2*(.3+w);W.position.set(3*Math.cos(A),0,3*Math.sin(A));W.rotation.y=-A;
+  legs.forEach(l=>{const q=T*3+l.o;l.h.rotation.x=Math.sin(q)*.5;l.k.rotation.x=Math.max(0,-Math.cos(q))*1.1});
+  g.position.y=Math.abs(Math.sin(T*3))*.06;tail.forEach((s,i)=>s.rotation.z=Math.sin(T*1.5-i*.6)*.2)};
+ return W}
+
+const B={
+ fern:{n:'Fern',f:fern,y:.9,d:5,t:'Ferns appeared about 360 million years ago. Each frond is a chain of small segments, so the wind bends it like a real one.'},
+ tree:{n:'Scale tree',f:tree,y:2.2,d:9,t:'Like Lepidodendron of the Carboniferous coal forests: a tall trunk that forks in two, again and again, with tufts of long leaves.'},
+ tril:{n:'Trilobite',f:tril,y:.6,d:8,t:'Trilobites lived from about 521 to 252 million years ago. Their eyes were made of calcite lenses. Watch the leg wave pass along the body.'},
+ dino:{n:'Theropod',f:dino,y:1.4,d:10,t:'A two-legged theropod. Its tail balances the body as it walks. Birds descend from this group.'}};
+function build(k){
+ cur=k;if(H)S.remove(H);sway=[];anim=null;A=0;H=B[k].f();S.add(H);tg.y=B[k].y;di=B[k].d;
+ $('cap').innerHTML='<b>'+B[k].n+'</b><br>'+B[k].t;
+ document.querySelectorAll('#bs button').forEach(b=>b.classList.toggle('on',b.dataset.k==k))}
+for(const k in B){const b=document.createElement('button');b.textContent=B[k].n;b.dataset.k=k;b.onclick=()=>build(k);$('bs').appendChild(b)}
+$('mu').onclick=()=>build(cur);
+
+const P={};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P[e.pointerId]=[e.clientX,e.clientY]});
+cv.addEventListener('pointermove',e=>{const o=P[e.pointerId];if(!o)return;const ks=Object.keys(P);
+ if(ks.length==1){th-=(e.clientX-o[0])*.01;ph=Math.min(1.5,Math.max(.2,ph-(e.clientY-o[1])*.01))}
+ else{const q=P[ks.find(k=>k!=e.pointerId)];const d0=Math.hypot(o[0]-q[0],o[1]-q[1]),d1=Math.hypot(e.clientX-q[0],e.clientY-q[1]);if(d1>0)di=Math.min(20,Math.max(2,di*d0/d1))}
+ P[e.pointerId]=[e.clientX,e.clientY]});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>delete P[e.pointerId]));
+function rs(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',rs);rs();
+
+const clk=new THREE.Clock();let T=0;
+function loop(){requestAnimationFrame(loop);
+ const dt=Math.min(clk.getDelta(),.1),w=+$('w').value;T+=dt*(.6+w);
+ for(const s of sway)s.g.rotation.x=s.b+Math.sin(T*1.5+s.ph)*s.k*(.3+w*1.5);
+ if(anim)anim(T,dt,w);
+ cam.position.set(di*Math.sin(ph)*Math.sin(th),tg.y+di*Math.cos(ph),di*Math.sin(ph)*Math.cos(th));
+ cam.lookAt(0,tg.y,0);R.render(S,cam)}
+build('fern');loop();
+</script></body></html>
