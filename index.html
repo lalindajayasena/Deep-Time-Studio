@@ -3,6 +3,7 @@
 <title>Deep Time Studio</title>
 <meta name="claude:search" content="A phone 3D studio with two modes. Fern Lab grows a fern from numbered bars: fronds, leaf pairs, leaf length, proximal and distal width, droop, colour, wind. Clay Mode makes globes, ovals, boxes, cylinders and cones, bends and twists them by number, drags them by finger and attaches them together.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#26231f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bone:#efe8d8;--ink:#26231f;--acc:#b4691f;--pn:rgba(239,232,216,.94)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--pn:rgba(38,35,31,.94);--bone:#26231f;--ink:#efe8d8}}
@@ -181,4 +182,5 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.1)
  else for(const c of pieces)c.grp.rotation.set(c.r[0]+Math.sin(T*1.5+c.ph)*c.P.sway*D*(.3+w),c.r[1],c.r[2]);
  cam.position.set(di*Math.sin(ph)*Math.sin(th),tgy+di*Math.cos(ph),di*Math.sin(ph)*Math.cos(th));cam.lookAt(0,tgy,0);R.render(S,cam)}
 setMode('fern');loop();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
